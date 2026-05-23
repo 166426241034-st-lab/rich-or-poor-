@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>วงล้อสุ่มอาหาร - กินอะไรดี?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Prompt', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        .wheel-box {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 0 auto 30px auto;
+        }
+
+        /* ลูกศรชี้รางวัล */
+        .arrow {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid #ff4757;
+            z-index: 10;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(255, 71, 87, 0.3);
+        }
+
+        .btn:hover {
+            background: #ff6b81;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #cccccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* ส่วนแสดงผลลัพธ์ */
+        .result-modal {
+            margin-top: 20px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #2ed573;
+            min-height: 33px;
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="container">
+    <h1>วันนี้กินอะไรดี? 🍲</h1>
+    
+    <div class="wheel-box">
+        <div class="arrow"></div>
+        <canvas id="wheel" width="320" height="320"></canvas>
+    </div>
+
+    <button id="spinBtn" class="btn">หมุนวงล้อ!</button>
+    <div id="result" class="result-modal"></div>
+</div>
+
+<script>
+    const canvas = document.getElementById('wheel');
+    const ctx = canvas.getContext('2d');
+    const spinBtn = document.getElementById('spinBtn');
+    const resultDiv = document.getElementById('result');
+
+    // รายชื่ออาหาร (สามารถเพิ่ม/ลด หรือแก้ไขตรงนี้ได้เลย)
+    const foods = ['กะเพราไข่ดาว', 'ส้มตำไก่ย่าง', 'ชาบู/หมูกระทะ', 'ข้าวผัด', 'ก๋วยเตี๋ยว', 'ซูชิ', 'ข้าวขาหมู', 'ราดหน้า'];
+    
+    // สีของแต่ละช่อง
+    const colors = ['#ff6b6b', '#feca57', '#1dd1a1', '#2e86de', '#9b59b6', '#ff9f43', '#00d2d3', '#54a0ff'];
+
+    const numSegments = foods.length;
+    const segmentAngle = (2 * Math.PI) / numSegments;
+    let currentAngle = 0;
+    let isSpinning = false;
+
+    // ฟังก์ชันวาดวงล้อ
+    function drawWheel() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const radius = canvas.width / 2;
+
+        for (let i = 0; i < numSegments; i++) {
+            const angle = currentAngle + (i * segmentAngle);
+            
+            // วาดส่วนโค้งชิ้นเค้ก
+            ctx.beginPath();
+            ctx.moveTo(radius, radius);
+            ctx.arc(radius, radius, radius, angle, angle + segmentAngle);
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.fill();
+            ctx.stroke();
+
+            // วาดตัวหนังสืออาหาร
+            ctx.save();
+            ctx.translate(radius, radius);
+            ctx.rotate(angle + segmentAngle / 2);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 14px Prompt";
+            ctx.fillText(foods[i], radius - 20, 5);
+            ctx.restore();
+        }
+    }
+
+    // ฟังก์ชันคำนวณว่าลูกศรชี้ที่อาหารจานไหน
+    function getWinningItem() {
+        // ลูกศรอยู่ด้านบนสุด (-90 องศา หรือ 3*Math.PI/2)
+        // คำนวณหามุมที่แท้จริงเทียบกับจุดเริ่มต้นวาด
+        let normalizedAngle = (3 * Math.PI / 2 - currentAngle) % (2 * Math.PI);
+        if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+        
+        const index = Math.floor(normalizedAngle / segmentAngle);
+        return foods[index];
+    }
+
+    // ฟังก์ชันเริ่มหมุน
+    function spin() {
+        if (isSpinning) return;
+        
+        isSpinning = true;
+        spinBtn.disabled = true;
+        resultDiv.innerText = "กำลังสุ่ม...";
+
+        const spinDuration = 3000; // หมุน 3 วินาที
+        const startTimestamp = performance.now();
+        
+        // สุ่มแรงหมุน (จำนวนรอบ + มุมแถม)
+        const totalRotation = (Math.random() * 2 * Math.PI) + (Math.PI * 2 * 5); // หมุนอย่างน้อย 5 รอบ
+        const initialAngle = currentAngle;
+
+        function animate(timestamp) {
+            const elapsed = timestamp - startTimestamp;
+            const progress = Math.min(elapsed / spinDuration, 1);
+
+            // ใช้ Ease-Out ทำความเร็วให้ค่อยๆ ช้าลงตอนท้าย
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            
+            currentAngle = initialAngle + (easeOut * totalRotation);
+            drawWheel();
+
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                isSpinning = false;
+                spinBtn.disabled = false;
+                const winner = getWinningItem();
+                resultDiv.innerText = `🎉 เมนูของคุณคือ: ${winner} 🎉`;
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    spinBtn.addEventListener('click', spin);
+
+    // วาดวงล้อครั้งแรกเมื่อโหลดหน้าเว็บ
+    drawWheel();
+</script>
+
+</body>
+</html>
